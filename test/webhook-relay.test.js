@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { esEventoV2, reenviarEventoV2 } = require('../webhook-relay');
+const { esEventoV2, reenviarEventoV2, esPagoDeAgronomia } = require('../webhook-relay');
 
 const stripe = {
   subscriptions: {
@@ -12,6 +12,13 @@ test('distingue el checkout v2 del portal anterior', async () => {
   const base = { type: 'checkout.session.completed', data: { object: { mode: 'subscription', metadata: { origen: 'agroclub-mx-v2' } } } };
   assert.equal(await esEventoV2(base, stripe), true);
   assert.equal(await esEventoV2({ ...base, data: { object: { mode: 'subscription', metadata: {} } } }, stripe), false);
+});
+
+test('identifica únicamente el pago único de Agronomía para excluirlo del alta VIP', () => {
+  assert.equal(esPagoDeAgronomia({ mode: 'payment', metadata: { origen: 'agrotec-agronomia', intento: 'intento_1' } }), true);
+  assert.equal(esPagoDeAgronomia({ mode: 'payment', metadata: { origen: 'otra-marca' } }), false);
+  assert.equal(esPagoDeAgronomia({ mode: 'payment' }), false);
+  assert.equal(esPagoDeAgronomia({ mode: 'subscription', metadata: { origen: 'agrotec-agronomia' } }), false);
 });
 
 test('distingue cambios de suscripción e invoices por origen', async () => {

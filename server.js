@@ -3,7 +3,7 @@ const admin = require('firebase-admin');
 const Stripe = require('stripe');
 const crypto = require('crypto');
 const bunnyCatalog = require('./data/agrotec-bunny-catalog.json');
-const { esEventoV2, reenviarEventoV2 } = require('./webhook-relay');
+const { esEventoV2, reenviarEventoV2, esPagoDeAgronomia } = require('./webhook-relay');
 const { puedeCancelar } = require('./cancel-auth');
 
 const app = express();
@@ -241,6 +241,7 @@ app.post('/stripe-webhook', async (req, res) => {
       // ─── Pago exitoso — ACTIVAR membresía ─────────────────────────────────
       case 'checkout.session.completed': {
         const session = event.data.object;
+        if (esPagoDeAgronomia(session)) return res.status(200).json({ received: true, ignored: true });
         const email = (session.customer_email || session.customer_details?.email || '').toLowerCase().trim();
         const nombre = session.metadata?.nombre || session.customer_details?.name || email.split('@')[0];
         // ═══ FIX: WhatsApp desde múltiples fuentes ═══
