@@ -36,4 +36,8 @@ async function reenviarEventoV2(body, signature, destination, fetchImpl = fetch)
   if (!respuesta.ok) throw new Error(`El webhook v2 respondió ${respuesta.status}`);
 }
 
-module.exports = { esEventoV2, reenviarEventoV2 };
+function esPagoDeAgronomia(session) {
+  return session.mode === 'payment' && session.metadata?.origen === 'agrotec-agronomia';
+}
+
+module.exports = { esEventoV2, reenviarEventoV2, esPagoDeAgronomia };
