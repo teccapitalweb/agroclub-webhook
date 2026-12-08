@@ -21,6 +21,24 @@ test('identifica únicamente el pago único de Agronomía para excluirlo del alt
   assert.equal(esPagoDeAgronomia({ mode: 'subscription', metadata: { origen: 'agrotec-agronomia' } }), false);
 });
 
+test('reenvía los cuatro eventos de Checkout cuando pertenecen al pago único de Agronomía', async () => {
+  const events = ['completed', 'expired', 'async_payment_succeeded', 'async_payment_failed'];
+  const metadata = { origen: 'agrotec-agronomia', intento: 'intento_1' };
+  const evento = (nombre, object) => ({ type: 'checkout.session.' + nombre, data: { object } });
+  for (const name of events) {
+    assert.equal(await esEventoV2(evento(name, { mode: 'payment', metadata }), stripe), true);
+    assert.equal(await esEventoV2(evento(name, { mode: 'payment', metadata: { origen: 'otra-marca' } }), stripe), false);
+    assert.equal(await esEventoV2(evento(name, { mode: 'subscription', metadata }), stripe), false);
+  }
+});
+
+test('reenvía únicamente los reembolsos completos de Agronomía', async () => {
+  const evento = (refunded, origen) => ({ type: 'charge.refunded', data: { object: { refunded, metadata: { origen } } } });
+  assert.equal(await esEventoV2(evento(true, 'agrotec-agronomia'), stripe), true);
+  assert.equal(await esEventoV2(evento(false, 'agrotec-agronomia'), stripe), false);
+  assert.equal(await esEventoV2(evento(true, 'otra-marca'), stripe), false);
+});
+
 test('distingue cambios de suscripción e invoices por origen', async () => {
   assert.equal(await esEventoV2({ type: 'customer.subscription.updated', data: { object: { metadata: { origen: 'agroclub-mx-v2' } } } }, stripe), true);
   assert.equal(await esEventoV2({ type: 'customer.subscription.deleted', data: { object: { metadata: {} } } }, stripe), false);
