@@ -1,8 +1,20 @@
 // Conservar el webhook histórico y reenviar únicamente los pagos del checkout v2.
 const ORIGEN_V2 = 'agroclub-mx-v2';
+const ORIGEN_AGRONOMIA = 'agrotec-agronomia';
+const EVENTOS_CHECKOUT_AGRONOMIA = new Set([
+  'checkout.session.completed',
+  'checkout.session.expired',
+  'checkout.session.async_payment_succeeded',
+  'checkout.session.async_payment_failed',
+]);
 
 async function esEventoV2(event, stripe) {
   const obj = event.data?.object || {};
+  if (EVENTOS_CHECKOUT_AGRONOMIA.has(event.type) && esPagoDeAgronomia(obj)) return true;
+  if (event.type === 'charge.refunded') {
+    // Stripe marca refunded solo cuando el reembolso cubre el cargo completo.
+    return obj.refunded === true && obj.metadata?.origen === ORIGEN_AGRONOMIA;
+  }
   if (event.type === 'checkout.session.completed') {
     return obj.mode === 'subscription' && obj.metadata?.origen === ORIGEN_V2;
   }
@@ -37,7 +49,7 @@ async function reenviarEventoV2(body, signature, destination, fetchImpl = fetch)
 }
 
 function esPagoDeAgronomia(session) {
-  return session.mode === 'payment' && session.metadata?.origen === 'agrotec-agronomia';
+  return session.mode === 'payment' && session.metadata?.origen === ORIGEN_AGRONOMIA;
 }
 
 module.exports = { esEventoV2, reenviarEventoV2, esPagoDeAgronomia };
